@@ -1,0 +1,22 @@
+# Patient-level data (not included in public repository)
+data/raw_dataset.xlsx
+data/*.xls
+data/*.XLS
+
+# Generated intermediate data with row-level records
+outputs/data/
+
+# R / OS
+.Rhistory
+.RData
+.Rproj.user
+.DS_Store
+*.~lock.*
+
+# Report build artefacts
+report/report.knit.md
+report/*.log
+
+# Optional: re-generate with run_all.R
+# outputs/tables/
+# outputs/figures/

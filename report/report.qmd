@@ -1,0 +1,251 @@
+---
+title: "Clinical Risk Prediction for Endometrial Malignancy"
+subtitle: "Premenopausal women with abnormal uterine bleeding"
+author: "Automated analysis pipeline"
+date: today
+format:
+  html_document:
+    toc: true
+    toc_depth: 3
+    number_sections: true
+    theme: flatly
+    df_print: paged
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r setup}
+knitr::opts_chunk$set(fig.align = "center")
+library(knitr)
+library(kableExtra)
+
+cfg <- yaml::read_yaml("../config.yml")
+tables_dir <- file.path("..", cfg$output$tables_dir)
+figures_dir <- file.path("..", cfg$output$figures_dir)
+data_dir <- file.path("..", cfg$output$data_dir)
+
+read_csv_safe <- function(name) {
+  path <- file.path(tables_dir, paste0(name, ".csv"))
+  if (file.exists(path)) read.csv(path, stringsAsFactors = FALSE) else NULL
+}
+
+img_path <- function(name) {
+  path <- file.path(figures_dir, paste0(name, ".png"))
+  if (file.exists(path)) path else NULL
+}
+```
+
+# Introduction
+
+This report presents an automated analysis of a retrospective cohort of premenopausal women with abnormal uterine bleeding (AUB) referred to the Gynaecology and Obstetrics Department, Charles Nicolle Hospital, Tunis, Tunisia (January 2016 – November 2024). The objective is to develop and internally validate a clinical risk prediction model for **endometrial malignancy**, defined by definitive histological diagnosis on hysterectomy specimen.
+
+The analysis follows TRIPOD (Transparent Reporting of a multivariable prediction model for Individual Prognosis Or Diagnosis) principles for model development studies.
+
+# Methods
+
+## Study design and population
+
+```{r summary-overall}
+summary_overall <- read_csv_safe("summary_overall")
+if (!is.null(summary_overall)) {
+  kable(summary_overall, col.names = c("Metric", "Value"), caption = "Cohort overview") %>%
+    kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+}
+```
+
+Patients were premenopausal women with AUB who underwent endometrial biopsy and subsequent hysterectomy with complete medical records. Postmenopausal women, those without hysterectomy, and those with incomplete data were excluded (see study background document).
+
+## Data preparation
+
+- **Outcome**: `Endometrial_malignancy` (binary: 0 = no malignancy, 1 = malignancy).
+- **Excluded predictors**: `biobsy_histological_diagnosis` was removed because biopsy histology directly informs and effectively determines the hysterectomy-based outcome (data leakage). Zero-variance columns, a redundant gravidity/parity field (`GP`), and a variable with \>30% missingness (`Other associated symptoms`) were also excluded.
+- **Missing data**: Simple imputation (median for continuous, mode for categorical) was applied to predictor variables only. Multiple imputation (`mice`) is supported in the pipeline configuration but was not required for the primary analysis when missingness was low after exclusions.
+- **Unlabelled variables** (`VAR00001`, `VAR00004`–`VAR00010`) were retained with generic labels for completeness but were not included in the pre-specified multivariable model.
+
+## Statistical analysis
+
+### Univariate analysis
+
+Univariate associations between candidate predictors and endometrial malignancy were assessed using **Firth's penalised logistic regression**. Firth's method reduces small-sample bias and handles quasi-complete separation, which is common in rare-event settings. Results are reported as odds ratios (OR) with 95% confidence intervals.
+
+### Multivariable risk prediction model
+
+A parsimonious multivariable model was pre-specified based on established clinical risk factors from the literature (age, obesity/BMI, endometrial thickness on ultrasound):
+
+- Age (years)
+- Body mass index (kg/m²)
+- Endometrial thickness (mm)
+
+**Rationale for logistic regression**: Clinical risk scores require interpretable coefficients that clinicians can translate into probability estimates. Logistic regression remains the standard approach for binary clinical prediction models (Steyerberg, *Clinical Prediction Models*).
+
+**Rationale for Firth penalisation**: With only 13 outcome events, standard maximum-likelihood logistic regression is unstable (events-per-variable rule typically requires ≥10–15 events per predictor). Firth's penalised likelihood reduces finite-sample bias and prevents infinite coefficient estimates due to separation.
+
+**Rationale against complex ML**: Random forests, gradient boosting, and neural networks require substantially larger event counts and offer limited interpretability. With 13 events, such models would almost certainly overfit.
+
+### Sample size
+
+Required sample size was assessed using `pmsampsize` (Riley et al.) for binary outcome models, using the Cox-Snell R² from the development model, number of predictors, and outcome prevalence.
+
+### Model performance and validation
+
+Because the event count is low, a single train/test split was **not** used (it would waste scarce events and produce unstable estimates). Instead, **bootstrap internal validation** (500 replications) was performed:
+
+1.  Draw a bootstrap sample (same size, with replacement).
+2.  Fit the model on the bootstrap sample.
+3.  Evaluate discrimination (AUC) and calibration slope on both the bootstrap sample and the original cohort.
+4.  Compute optimism as the difference; subtract mean optimism from apparent performance.
+
+**Performance metrics** (clinical best practice):
+
+| Metric | Purpose |
+|----|----|
+| **C-statistic / AUC** | Discrimination: ability to rank patients by risk |
+| **Calibration plot, intercept, slope** | Agreement between predicted and observed risk |
+| **Brier score** | Overall prediction accuracy (combines discrimination and calibration) |
+| **Decision-curve analysis** | Clinical utility: net benefit across threshold probabilities |
+
+A nomogram was generated using an `rms::lrm` fit with mild penalisation for graphical presentation; primary coefficient estimates are from the Firth model.
+
+# Results
+
+## Table 1: Baseline characteristics
+
+```{r table1}
+tbl1_path <- file.path(tables_dir, "table1_baseline.rds")
+if (file.exists(tbl1_path)) {
+  tbl1 <- readRDS(tbl1_path)
+  tbl1
+} else {
+  tbl1_df <- read_csv_safe("table1_baseline")
+  if (!is.null(tbl1_df)) {
+    kable(head(tbl1_df, 30), caption = "Baseline characteristics (first 30 rows)") %>%
+      kable_styling(bootstrap_options = c("striped", "hover"))
+  }
+}
+```
+
+## Univariate analysis
+
+```{r univariate-table}
+uni <- read_csv_safe("univariate_or")
+if (!is.null(uni)) {
+  uni_display <- uni[, c("predictor_label", "or", "ci_low", "ci_high", "p_value")]
+  names(uni_display) <- c("Predictor", "OR", "95% CI lower", "95% CI upper", "P-value")
+  uni_display$OR <- round(uni_display$OR, 2)
+  uni_display$`95% CI lower` <- round(uni_display$`95% CI lower`, 2)
+  uni_display$`95% CI upper` <- round(uni_display$`95% CI upper`, 2)
+  uni_display$`P-value` <- ifelse(
+    uni_display$`P-value` < 0.001, "<0.001",
+    round(uni_display$`P-value`, 3)
+  )
+  kable(uni_display, caption = "Univariate associations (Firth logistic regression)") %>%
+    kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+}
+```
+
+```{r univariate-forest, fig.cap="Forest plot of univariate odds ratios."}
+p <- img_path("univariate_forest")
+if (!is.null(p)) knitr::include_graphics(p)
+```
+
+### Distribution of key continuous predictors
+
+```{r boxplots, fig.cap="Boxplots of age, BMI, endometrial thickness, and haemoglobin by outcome.", fig.show='hold', out.width='45%'}
+for (nm in c("boxplot_age", "boxplot_BMI", "boxplot_Endometrial_Thickness", "boxplot_Hemoglobin")) {
+  p <- img_path(nm)
+  if (!is.null(p)) knitr::include_graphics(p)
+}
+```
+
+## Multivariable risk prediction model
+
+### Sample size adequacy
+
+```{r sample-size}
+ss <- read_csv_safe("sample_size_check")
+if (!is.null(ss)) {
+  kable(ss, col.names = c("Metric", "Value"),
+        caption = "Sample size assessment (pmsampsize)") %>%
+    kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+}
+```
+
+### Model coefficients
+
+```{r model-coefs}
+coefs <- read_csv_safe("model_coefficients")
+if (!is.null(coefs)) {
+  coef_display <- coefs[, c("predictor_label", "estimate", "or", "ci_low", "ci_high", "p_value")]
+  names(coef_display) <- c("Term", "Log-odds", "OR", "95% CI lower", "95% CI upper", "P-value")
+  coef_display$OR <- round(coef_display$OR, 2)
+  coef_display$`95% CI lower` <- round(coef_display$`95% CI lower`, 2)
+  coef_display$`95% CI upper` <- round(coef_display$`95% CI upper`, 2)
+  coef_display$`P-value` <- ifelse(
+    coef_display$`P-value` < 0.001, "<0.001",
+    round(coef_display$`P-value`, 3)
+  )
+  kable(coef_display, caption = "Firth penalised logistic regression coefficients") %>%
+    kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+}
+```
+
+### Model performance
+
+```{r performance}
+perf <- read_csv_safe("model_performance")
+if (!is.null(perf)) {
+  kable(perf, col.names = c("Metric", "Value"),
+        caption = "Model performance metrics") %>%
+    kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+}
+```
+
+```{r roc, fig.cap="Receiver operating characteristic (ROC) curve."}
+p <- img_path("roc_curve")
+if (!is.null(p)) knitr::include_graphics(p)
+```
+
+```{r calibration, fig.cap="Calibration plot comparing predicted and observed event rates."}
+p <- img_path("calibration_plot")
+if (!is.null(p)) knitr::include_graphics(p)
+```
+
+```{r dca, fig.cap="Decision curve analysis showing net benefit across threshold probabilities."}
+p <- img_path("decision_curve")
+if (!is.null(p)) knitr::include_graphics(p)
+```
+
+```{r nomogram, fig.cap="Nomogram for predicting endometrial malignancy risk."}
+p <- img_path("nomogram")
+if (!is.null(p)) knitr::include_graphics(p)
+```
+
+# Limitations
+
+The following limitations must be considered before any clinical application:
+
+1.  **Small number of outcome events (n = 13)**: This is substantially below the sample size typically required for multivariable prediction model development (often ≥100–200 events). Despite penalisation and bootstrap validation, the model is at high risk of overfitting. Optimism-corrected performance estimates should be interpreted cautiously.
+
+2.  **Single-centre retrospective design**: Data from one hospital in Tunisia may not generalise to other populations, healthcare systems, or practice settings. Retrospective extraction introduces potential information bias.
+
+3.  **Selection bias**: All patients underwent hysterectomy, which selects a higher-risk subgroup than all premenopausal women presenting with AUB in primary or secondary care. The model estimates risk conditional on this referral pathway, not population-level risk.
+
+4.  **Exclusion of biopsy histology**: Although biopsy result is clinically available and highly informative, it was excluded because it defines the pathway to the reference standard and would inflate apparent performance in a way that does not reflect pre-biopsy risk stratification.
+
+5.  **Unlabelled variables**: Eight variables (`VAR00001`, `VAR00004`–`VAR00010`) lack metadata. They were not used in the pre-specified model but may contain relevant information.
+
+6.  **Simple imputation**: Single imputation underestimates uncertainty from missing data. Results should be confirmed with multiple imputation if missingness is clinically meaningful.
+
+7.  **No external validation**: Internal bootstrap validation does not substitute for validation in an independent cohort. **This model must not be used for clinical decision-making without external validation and prospective evaluation.**
+
+8.  **Calibration in rare events**: Calibration metrics are unstable with few events per bin; calibration plots should be interpreted qualitatively.
+
+# Conclusion
+
+This pipeline produced a transparent, TRIPOD-aligned development study of an endometrial malignancy risk score in premenopausal women with AUB. The pre-specified model uses age, BMI, and endometrial thickness. Given the very small event count, findings are **hypothesis-generating** and require replication in larger, externally validated cohorts before clinical implementation.
+
+------------------------------------------------------------------------
+
+*Report generated by the automated clinical risk prediction pipeline (R).*

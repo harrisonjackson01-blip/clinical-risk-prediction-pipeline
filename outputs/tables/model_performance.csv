@@ -1,0 +1,9 @@
+"metric","value"
+"AUC (apparent)",0.8263
+"AUC (optimism-corrected)",0.7869
+"Calibration intercept",0.0875
+"Calibration slope (apparent)",1.0877
+"Calibration slope (optimism-corrected)",0.924
+"Brier score",0.041
+"Scaled Brier score",0.2973
+"Bootstrap replications (successful)",500

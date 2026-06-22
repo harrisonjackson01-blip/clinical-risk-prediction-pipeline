@@ -1,0 +1,185 @@
+# Clinical risk prediction pipeline configuration
+# Single source of truth for paths, variable roles, and analysis parameters.
+
+data:
+  # Local copy with .xlsx extension (readxl cannot read xlsx files saved as .XLS)
+  path: "data/raw_dataset.xlsx"
+  sheet: "base thèse"
+
+outcome: Endometrial_malignancy
+outcome_label: "Endometrial malignancy"
+
+# Columns excluded before analysis (leakage, zero variance, high missing, redundant)
+columns_to_drop:
+  - biobsy_histological_diagnosis   # leakage: biopsy histology determines outcome
+  - Colectomy                       # zero variance
+  - breast_neoplasia                  # zero variance
+  - tamoxifen_use                     # zero variance
+  - pelvic_irradiation                # zero variance
+  - "Other associated symptoms"       # ~70% missing
+  - GP                                # redundant with Gravidity/Parity
+
+# Human-readable labels for tables and figures
+variable_labels:
+  age: "Age (years)"
+  Family_history: "Family cancer history"
+  VAR00005: "Unlabelled variable 5"
+  VAR00004: "Unlabelled variable 4"
+  tobacco: "Tobacco use"
+  coffe: "Coffee consumption"
+  Diabetes: "Diabetes"
+  Hypertension: "Hypertension"
+  thyroid_disorders: "Thyroid disorders"
+  PCOS: "Polycystic ovary syndrome"
+  BMI: "Body mass index (kg/m²)"
+  other_medical_histories: "Other medical histories"
+  Gastrectomy: "Gastrectomy"
+  Appendicectomy: "Appendicectomy"
+  Cholecystectomy: "Cholecystectomy"
+  other_surgical_histories: "Other surgical histories"
+  Gravidity: "Gravidity"
+  VAR00008: "Unlabelled variable 8"
+  Parity: "Parity"
+  menarche: "Age at menarche (years)"
+  Oral_contraceptive_use: "Oral contraceptive use"
+  Intrauterine_device: "Intrauterine device"
+  progestin: "Progestin use"
+  tubal_ligation: "Tubal ligation"
+  Hormonal_replacement_therapy: "Hormonal replacement therapy"
+  infertility: "Infertility"
+  PAP_SMEAR: "Pap smear result"
+  colposcopy: "Colposcopy"
+  fibroids: "Fibroids"
+  VAR00009: "Unlabelled variable 9"
+  previous_endoscopic_procedures: "Previous endoscopic procedures"
+  ovarian_cysts: "Ovarian cysts"
+  mammogram: "Mammogram"
+  VAR00001: "Unlabelled variable 1"
+  delay: "Delay (unlabelled)"
+  Bleeding_abundance: "Bleeding abundance"
+  bleeding_Type: "Bleeding type"
+  "Number of hemorrhage episodes": "Number of haemorrhage episodes"
+  VAR00010: "Unlabelled variable 10"
+  Pelvic_pain: "Pelvic pain"
+  Abdominal_mass: "Abdominal mass"
+  Fatigue: "Fatigue"
+  Uterine_size: "Uterine size"
+  Endometrial_Thickness: "Endometrial thickness (mm)"
+  VAR00006: "Unlabelled variable 6"
+  vascularization: "Endometrial vascularization"
+  VAR00007: "Unlabelled variable 7"
+  "Endometrial–myometrial interface": "Endometrial–myometrial interface"
+  Intracavitary_image: "Intracavitary image"
+  Hemoglobin: "Haemoglobin (g/dL)"
+  "Hemostatic curettage": "Haemostatic curettage"
+  hysteroscopy: "Hysteroscopy"
+  "Quantity of curettage specimen": "Quantity of curettage specimen"
+  delay_2: "Sampling delay (months)"
+  delay_interval: "Sampling delay interval"
+  Endometrial_malignancy: "Endometrial malignancy"
+
+# Variable types for Table 1 and summaries: continuous, binary, categorical
+variable_types:
+  age: continuous
+  Family_history: binary
+  VAR00005: binary
+  VAR00004: categorical
+  tobacco: binary
+  coffe: binary
+  Diabetes: binary
+  Hypertension: binary
+  thyroid_disorders: binary
+  PCOS: binary
+  BMI: continuous
+  other_medical_histories: categorical
+  Gastrectomy: binary
+  Appendicectomy: binary
+  Cholecystectomy: binary
+  other_surgical_histories: categorical
+  Gravidity: continuous
+  VAR00008: binary
+  Parity: continuous
+  menarche: continuous
+  Oral_contraceptive_use: binary
+  Intrauterine_device: binary
+  progestin: binary
+  tubal_ligation: binary
+  Hormonal_replacement_therapy: binary
+  infertility: categorical
+  PAP_SMEAR: categorical
+  colposcopy: binary
+  fibroids: binary
+  VAR00009: categorical
+  previous_endoscopic_procedures: binary
+  ovarian_cysts: binary
+  mammogram: categorical
+  VAR00001: continuous
+  delay: binary
+  Bleeding_abundance: categorical
+  bleeding_Type: categorical
+  "Number of hemorrhage episodes": continuous
+  VAR00010: binary
+  Pelvic_pain: binary
+  Abdominal_mass: binary
+  Fatigue: binary
+  Uterine_size: categorical
+  Endometrial_Thickness: continuous
+  VAR00006: binary
+  vascularization: binary
+  VAR00007: categorical
+  "Endometrial–myometrial interface": binary
+  Intracavitary_image: categorical
+  Hemoglobin: continuous
+  "Hemostatic curettage": binary
+  hysteroscopy: binary
+  "Quantity of curettage specimen": binary
+  delay_2: continuous
+  delay_interval: categorical
+  Endometrial_malignancy: binary
+
+# Key predictors for univariate analysis (literature + clinical relevance)
+univariate_predictors:
+  - age
+  - BMI
+  - Diabetes
+  - PCOS
+  - Parity
+  - infertility
+  - Family_history
+  - Endometrial_Thickness
+  - Bleeding_abundance
+  - bleeding_Type
+  - "Number of hemorrhage episodes"
+  - Pelvic_pain
+  - Hemoglobin
+  - vascularization
+  - Intracavitary_image
+
+# Pre-specified parsimonious model (literature-based; max ~3 for 13 events)
+model_predictors:
+  - age
+  - BMI
+  - Endometrial_Thickness
+
+# Continuous predictors for distribution plots
+distribution_predictors:
+  - age
+  - BMI
+  - Endometrial_Thickness
+  - Hemoglobin
+
+analysis:
+  bootstrap_reps: 500
+  imputation: simple          # "simple" (median/mode) or "mice"
+  missing_threshold: 0.30
+  calibration_bins: 5
+  random_seed: 2024
+
+output:
+  tables_dir: outputs/tables
+  figures_dir: outputs/figures
+  data_dir: outputs/data
+
+report:
+  title: "Clinical Risk Prediction for Endometrial Malignancy in Premenopausal Women with AUB"
+  background_file: background.md

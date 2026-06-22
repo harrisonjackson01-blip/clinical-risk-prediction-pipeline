@@ -1,0 +1,4 @@
+"predictor","coefficient","or","predictor_label"
+"age",0.0388951647370805,1.03966148475169,"Age (years)"
+"BMI",-0.0274552039423845,0.972918264479928,"Body mass index (kg/m²)"
+"Endometrial_Thickness",0.298105984037235,1.34730457309099,"Endometrial thickness (mm)"
