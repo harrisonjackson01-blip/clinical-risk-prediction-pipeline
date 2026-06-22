@@ -2,6 +2,8 @@
 
 Reproducible R pipeline for developing and evaluating a clinical risk prediction model for **endometrial malignancy** in premenopausal women with abnormal uterine bleeding (AUB). Outputs are aligned with TRIPOD reporting standards for prediction model studies.
 
+**Repository:** https://github.com/harrisonjackson01-blip/clinical-risk-prediction-pipeline
+
 > **Note:** This repository contains the analysis code and example outputs. Patient-level data is not included; see [`data/README.md`](data/README.md).
 
 ## Quick start
