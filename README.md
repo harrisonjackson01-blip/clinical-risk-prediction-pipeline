@@ -4,6 +4,8 @@ Reproducible R pipeline for developing and evaluating a clinical risk prediction
 
 **Repository:** https://github.com/harrisonjackson01-blip/clinical-risk-prediction-pipeline
 
+**Data available at:** https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/BTRWYC&version=3.1
+
 > **Note:** This repository contains the analysis code and example outputs. Patient-level data is not included; see [`data/README.md`](data/README.md).
 
 ## Quick start
